@@ -1,0 +1,4 @@
+# Local match material and machine-specific data
+/.local/
+/example-clipped.mp4
+.DS_Store
