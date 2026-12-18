@@ -4,6 +4,7 @@ import {
   Maximize, Minimize, Pause, Play, Repeat, StepBack, StepForward, Trash2,
   Volume2, VolumeX, X,
 } from 'lucide-react'
+import { Reference } from './Reference'
 import { api, time, type Mark, type Match } from './api'
 
 interface Props {
@@ -14,6 +15,8 @@ interface Props {
 }
 
 export function Review({ match, refresh, report, relink }: Props) {
+  const windowTimes = useRef<number[]>([])
+  const stepping = useRef(false)
   const player = useRef<HTMLVideoElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const [playing, setPlaying] = useState(false)
@@ -43,6 +46,7 @@ export function Review({ match, refresh, report, relink }: Props) {
   }, [markPath, report])
 
   useEffect(() => {
+    windowTimes.current = []
     setPlaying(false)
     setPosition(0)
     setDecodeError(false)
@@ -63,8 +67,30 @@ export function Review({ match, refresh, report, relink }: Props) {
     setPosition(v.currentTime)
   }
 
-  function step(direction: number) {
-    if (player.current) seek(player.current.currentTime + direction / match.fps)
+  async function step(direction: number) {
+    const v = player.current
+    if (!v || stepping.current) return
+    v.pause()
+    const at = Math.min(match.duration_us, Math.round(v.currentTime * 1e6))
+    const index = () => windowTimes.current.findLastIndex(t => t <= at + 1)
+    stepping.current = true
+    try {
+      const times = windowTimes.current
+      if (!times.length || at < times[0] || at > times[times.length - 1] ||
+          times[index() + direction] === undefined) {
+        windowTimes.current = await api<number[]>(
+          '/media/' + match.id + '/frames?at_us=' + at + '&proxy=' + proxy
+        )
+      }
+      // A drag or a recording switch during a slow seek supersedes the step.
+      if (v !== player.current || !v.paused || Math.abs(v.currentTime * 1e6 - at) > 1000) return
+      const target = windowTimes.current[index() + direction]
+      if (target !== undefined) seek((target + 100) / 1e6)
+    } catch (e) {
+      report(String(e))
+    } finally {
+      stepping.current = false
+    }
   }
 
   function startMark() {
@@ -77,7 +103,8 @@ export function Review({ match, refresh, report, relink }: Props) {
   useEffect(() => {
     function keyboard(e: KeyboardEvent) {
       if (e.altKey || e.ctrlKey || e.metaKey || !playable ||
-          (e.target as Element).closest('input,select,button,textarea')) return
+          (e.target as Element).closest('input,select,textarea') ||
+          (e.key === ' ' && (e.target as Element).closest('button:focus-visible'))) return
       switch (e.key.toLowerCase()) {
         case ' ': toggle(); break
         case 'arrowleft': step(-1); break
@@ -131,6 +158,7 @@ export function Review({ match, refresh, report, relink }: Props) {
             onTimeUpdate={e => setPosition(e.currentTarget.currentTime)}
             onClick={toggle} onDoubleClick={fullscreen}
             onError={() => { setDecodeError(true); void refresh() }} />
+          {match.demo && <Reference id={match.id} player={player} report={report} />}
           <div className="controls">
             <div className="timeline">
               <div className="track">
@@ -144,8 +172,8 @@ export function Review({ match, refresh, report, relink }: Props) {
               <button aria-label={playing ? 'Pause' : 'Play'} onClick={toggle}>
                 {playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
               </button>
-              <button title="Back one nominal frame" aria-label="Step back" onClick={() => step(-1)}><StepBack /></button>
-              <button title="Forward one nominal frame" aria-label="Step forward" onClick={() => step(1)}><StepForward /></button>
+              <button title="Back one frame" aria-label="Step back" onClick={() => step(-1)}><StepBack /></button>
+              <button title="Forward one frame" aria-label="Step forward" onClick={() => step(1)}><StepForward /></button>
               <span className="clock">{time(position, true)} <span>/ {time(duration)}</span></span>
               <div className="spacer" />
               {match.audio_codec && <button aria-label={muted ? 'Unmute' : 'Mute'} onClick={() => setMuted(!muted)}>

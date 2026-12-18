@@ -9,9 +9,10 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
+from .demo import reference
 from .jobs import Jobs
 from .library import Library, SourceError
-from .media import MediaError
+from .media import MediaError, frame_times
 from .picker import pick_recording
 
 DIST = Path(__file__).resolve().parents[1] / "web" / "dist"
@@ -90,14 +91,33 @@ def create_app(data: Path, port: int, picker=pick_recording):
         library.lookup(media_id)
         return choose(media_id)
 
-    @app.api_route("/api/v1/media/{media_id}", methods=["GET", "HEAD"])
-    def stream(media_id: str, proxy: bool = False):
+    def playback_file(media_id, proxy):
         path, info = library.resolve(media_id)
         if proxy:
             path = jobs.artifact(media_id)
             if not path:
                 raise HTTPException(404, "No playback copy available.")
+        return path, info
+
+    @app.api_route("/api/v1/media/{media_id}", methods=["GET", "HEAD"])
+    def stream(media_id: str, proxy: bool = False):
+        path, info = playback_file(media_id, proxy)
         return FileResponse(path, media_type="video/mp4" if proxy or info["native"] else "application/octet-stream")
+
+    @app.get("/api/v1/media/{media_id}/frames")
+    def frames(media_id: str, at_us: int, proxy: bool = False):
+        path, info = playback_file(media_id, proxy)
+        if not 0 <= at_us <= info["duration_us"]:
+            raise HTTPException(422, "Frame time outside this recording.")
+        return frame_times(path, at_us)
+
+    @app.get("/api/v1/media/{media_id}/reference")
+    def tracks(media_id: str):
+        row = library.lookup(media_id)
+        if not row["demo"]:
+            raise HTTPException(404, "No reference tracks for this recording.")
+        library.source(row)
+        return reference()
 
     @app.post("/api/v1/matches/{media_id}/proxy")
     def submit(media_id: str):

@@ -90,8 +90,7 @@ form { padding: 12px; background: #f6f7f9; border-radius: 10px; margin-bottom: 1
 .fields button { padding: 10px 12px }
 .player { background: #111824; color: white; overflow: hidden; border-radius: 14px; box-shadow: 0 2px 5px #14203218 }
 video { display: block; aspect-ratio: 16 / 9; width: 100%; cursor: pointer; background: #080d12; object-fit: contain }
-.player:fullscreen { display: flex; flex-direction: column; justify-content: center }
-.player:fullscreen video { flex: 1; min-height: 0; aspect-ratio: auto }
+.player:fullscreen { grid-template-rows: minmax(0, 1fr) auto auto }
 .controls { padding: 5px 17px 12px }
 .timeline { display: grid; position: relative; height: 28px; align-items: center }
 .track { margin: 0 6px; height: 4px; border-radius: 2px; background: #475160; position: relative }
@@ -153,4 +152,19 @@ kbd { font-family: inherit; font-size: 12px; color: #39475c; border: 1px solid #
   .speed { font-size: 12px; padding: 5px; gap: 1px }
   .speed svg, .clock span { display: none }
   .meta span + span::before { margin-inline: 5px }
+}
+.player { display: grid; grid-template-columns: minmax(0, 1fr) }
+.player:fullscreen video { height: 100%; min-height: 0; aspect-ratio: auto }
+video, .overlay { grid-area: 1 / 1 }
+.overlay { width: 100%; height: 100%; pointer-events: none; min-height: 0; z-index: 1 }
+.controls { grid-row: 2 }
+.toggles { grid-row: 3; display: flex; align-items: center; gap: 9px; padding: 10px 16px; border-top: 1px solid #344051 }
+.toggles span { margin-right: 4px; color: #bbc5d6; font-size: 13px }
+.toggles button { font-size: 12px; gap: 6px; padding: 7px 10px; background: #253042; color: #dce1eb }
+.toggles button[aria-pressed=true] { background: #492f2b; color: #ffb195 }
+.toggles svg { width: 15px; height: 15px }
+@media (max-width: 540px) {
+  .toggles { justify-content: space-evenly; gap: 2px; padding: 8px 3px }
+  .toggles span { display: none }
+  .toggles button { padding: 6px; gap: 4px }
 }

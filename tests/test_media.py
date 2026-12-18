@@ -8,15 +8,15 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from console.media import MediaError, inspect_media, make_proxy, proxy_limit
+from console.media import MediaError, frame_times, inspect_media, make_proxy, proxy_limit
 
 
-def frame_times(path):
+def decoded_times(path):
     data = subprocess.check_output([
         "ffprobe", "-v", "error", "-select_streams", "v:0",
         "-show_entries", "frame=pts_time", "-of", "json", path,
     ])
-    return [frame["pts_time"] for frame in json.loads(data)["frames"]]
+    return [round(float(frame["pts_time"]) * 1_000_000) for frame in json.loads(data)["frames"]]
 
 
 class MediaTests(unittest.TestCase):
@@ -83,7 +83,39 @@ class MediaTests(unittest.TestCase):
         self.assertEqual(result["audio_codec"], "aac")
         # AAC adds up to a packet of encoder delay.
         self.assertAlmostEqual(float(result["streams"][1]["start_time"]), .25, delta=.025)
-        self.assertEqual(frame_times(proxy), frame_times(self.proxy_source))
+        self.assertEqual(decoded_times(proxy), decoded_times(self.proxy_source))
+
+    def test_frame_step_accounts_for_variable_intervals(self):
+        expected = decoded_times(self.proxy_source)
+        self.assertGreater(max(b - a for a, b in zip(expected, expected[1:])), 80_000)
+        self.assertEqual(frame_times(self.proxy_source, 1_000_000), expected)
+        self.assertEqual(frame_times(self.proxy_source, 0)[:2], expected[:2])
+        self.assertEqual(frame_times(self.proxy_source, 2_000_000)[-2:], expected[-2:])
+
+    def test_seek_across_keyframe_in_shifted_b_frame_source(self):
+        shifted = self.root / "shifted.mp4"
+        subprocess.run([
+            "ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi",
+            "-i", "testsrc2=size=128x96:rate=24:duration=8",
+            "-threads", "2", "-c:v", "libx264", "-bf", "3", "-g", "24",
+            "-output_ts_offset", "4", shifted,
+        ], check=True)
+        frames = decoded_times(shifted)
+        self.assertEqual(frames[0], 4_000_000)
+        self.assertEqual(frame_times(shifted, 5_000_000),
+                         [t - frames[0] for t in frames if 8_000_000 <= t <= 10_000_000])
+
+    def test_step_across_long_variable_frame_hold(self):
+        held = self.root / "held.mp4"
+        subprocess.run([
+            "ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi",
+            "-i", "testsrc2=size=128x96:rate=20:duration=5",
+            "-vf", "select='not(between(t,2,4))'", "-fps_mode", "passthrough",
+            "-threads", "2", "-c:v", "libx264", held,
+        ], check=True)
+        window = frame_times(held, 3_000_000)
+        self.assertEqual(max(t for t in window if t < 3_000_000), 1_950_000)
+        self.assertEqual(min(t for t in window if t > 3_000_000), 4_050_000)
 
     @patch("console.media.shutil.disk_usage", return_value=Mock(free=0))
     def test_disk_preflight(self, _):

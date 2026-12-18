@@ -7,6 +7,7 @@ import select
 import shutil
 import stat
 import subprocess
+from bisect import bisect_left
 from collections.abc import Callable
 from fractions import Fraction
 from pathlib import Path
@@ -73,12 +74,46 @@ def _probe(path: Path) -> dict:
             and audio in (None, "aac")
         )
         return {
+            "start_us": round(Fraction(fmt.get("start_time", "0")) * 1_000_000),
             "duration_us": duration, "width": width, "height": height,
             "rotation": rotation, "fps": fps, "video_codec": video["codec_name"],
             "audio_codec": audio, "native": native, "streams": streams,
         }
     except (KeyError, ValueError, ArithmeticError, StopIteration):
         raise MediaError("Select a video recording with a known duration and frame rate.") from None
+
+
+def _window(path: Path, origin: int, start: int, end: int) -> list[int]:
+    # ffprobe seeks to an earlier keyframe. Specify an absolute end (not a
+    # duration from that keyframe) and read ahead to drain reordered B-frames.
+    raw = _run([
+        "ffprobe", "-v", "error", "-of", "json", "-select_streams", "V:0",
+        "-read_intervals", f"{origin + start}us%{origin + end + 1_000_000}us",
+        "-show_entries", "frame=best_effort_timestamp_time", *_input(path),
+    ])
+    frames = json.loads(raw)["frames"]
+    times = {round(Fraction(f["best_effort_timestamp_time"]) * 1_000_000) - origin
+             for f in frames if "best_effort_timestamp_time" in f}
+    return sorted(t for t in times if start <= t <= end)
+
+
+def frame_times(path: Path, at_us: int) -> list[int]:
+    """Presented frame starts around a playback position, relative to the A/V origin."""
+    media = _probe(path)
+    duration = media["duration_us"]
+    if not 0 <= at_us <= duration:
+        raise MediaError("Frame request is outside the recording.")
+
+    # A long VFR hold can put a neighboring frame outside the usual second.
+    for radius in (1_000_000, 8_000_000):
+        start, end = max(0, at_us - radius), min(duration, at_us + radius)
+        window = _window(path, media["start_us"], start, end)
+        if window and (not start or window[0] < at_us) and (end == duration or window[-1] > at_us):
+            break
+    if not window:
+        raise MediaError("No timed video frames found near this position.")
+    index = bisect_left(window, at_us)
+    return window[max(0, index - 64):index + 65]
 
 
 def _decode(path: Path, seconds: float) -> None:
