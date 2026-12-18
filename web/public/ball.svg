@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36">
+  <circle cx="18" cy="18" r="18" fill="#ff592d"/>
+  <g fill="none" stroke="white" stroke-width="2">
+    <path id="panel" d="M18 18Q26 8 17 0 M24 22Q33 11 22 0"/>
+    <use href="#panel" transform="rotate(120 18 18)"/>
+    <use href="#panel" transform="rotate(240 18 18)"/>
+  </g>
+</svg>
