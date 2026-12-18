@@ -1,0 +1,16 @@
+{
+  "verification": "Describe independent review and how each decision was verified.",
+  "cuts_us": [],
+  "rallies": [
+    {"id": "r1", "start_us": 1000000, "end_us": 5000000, "result": "unresolved"}
+  ],
+  "events": [
+    {"time_us": 1000000, "action": "serve", "team": "A", "actor": null},
+    {"time_us": 3000000, "action": "net"}
+  ],
+  "tracks": [
+    {"time_us": 1000000, "rally_id": "r1", "kind": "ball", "id": "b", "state": "observed", "xy": [110, 24], "diameter_px": 6},
+    {"time_us": 1500000, "rally_id": "r1", "kind": "ball", "id": "b", "state": "missing"},
+    {"time_us": 1000000, "rally_id": "r1", "kind": "player", "id": "p1", "state": "observed", "xy": [24, 71], "court_m": [2.4, 7.1]}
+  ]
+}

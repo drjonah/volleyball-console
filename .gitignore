@@ -2,3 +2,11 @@
 /.local/
 /example-clipped.mp4
 .DS_Store
+
+# Build outputs and local development tools
+.venv/
+__pycache__/
+*.py[cod]
+node_modules/
+web/dist/
+*.tsbuildinfo
