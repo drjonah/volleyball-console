@@ -2,13 +2,13 @@
 
 Use one numbered task per assignment. The [product plan](../PLAN.md) defines the outcome. The [contracts](CONTRACTS.md) define the boundaries between assignments. Schedule tasks by their prerequisites.
 
-**Current state** — Phase 0 reference files verified on the development Mac. All implementation tasks are unstarted. Start with 01. Task 02 can run alongside it.
+**Current state** — The [MVP handoff](MVP.md) covers local playback (01), offline evaluation (02) and synthetic replay (03). The native Mac checks and private Game 5 viewer integration are pending. Complete those checks before closing Phase 1.
 
 ## Dispatch order
 
 | When ready | Assign | Demonstration |
 | --- | --- | --- |
-| Now | 01 app and 02 evaluation in parallel | Open a local video and score a deliberately flawed prediction file. |
+| Starting point | 01 app and 02 evaluation in parallel | Open a local video and score a deliberately flawed prediction file. |
 | After 01 and 02 | 03 viewer, 04 indexing and 05 geometry | Seek to a rally, inspect a reference contact and check the court lines. |
 | After 03 | 09 ball tracking, plus 06 editor when 04 is ready and 07 players when 05 is ready | Play an unseen rally and compare predictions with reviewed footage. |
 | After 06 | 08 scoring | Correct a missed point without waiting for full tracking. |
